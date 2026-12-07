@@ -7,6 +7,8 @@ import {
   uiPort,
 } from './utils'
 
+const portRange = `${proxyUdpStartPort}:${proxyUdpStartPort + proxyUdpPortCount - 1}`
+
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting Snowflake!'))
 
@@ -40,7 +42,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           '-metrics-address',
           '127.0.0.1',
           '-ephemeral-ports-range',
-          `${proxyUdpStartPort}:${proxyUdpStartPort + proxyUdpPortCount - 1}`,
+          portRange,
         ],
       },
       ready: {
@@ -67,6 +69,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
           '-u',
           'snowflake',
         ],
+        // the dashboard's Ports in use gauge counts UDP sockets bound in this range
+        env: { PORT_RANGE: portRange },
       },
       ready: {
         display: i18n('Dashboard'),
@@ -77,5 +81,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }),
       },
       requires: [],
+    })
+    .addDaemon('network', {
+      // once a day, the broker's public metrics page → /data/network/broker-daily.csv
+      subcontainer: snowflake,
+      exec: {
+        user: 'snowflake',
+        command: ['/usr/local/bin/network-stats.sh'],
+      },
+      ready: {
+        display: null,
+        fn: () => ({ result: 'success', message: null }),
+      },
+      requires: ['chown'],
     })
 })
